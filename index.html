@@ -535,16 +535,24 @@
     async function createEvent() {
       const title = document.getElementById('evTitle').value.trim();
       const date = document.getElementById('evDate').value;
-      const location = document.getElementById('evLoc').value.trim();
-      const points = document.getElementById('evPoints').value;
+      const location = document.getElementById('evLoc').value.trim() || 'Chưa cập nhật';
+      const points = document.getElementById('evPoints').value || 0;
       const description = document.getElementById('evDesc').value.trim();
-      if (!title || !date) return showToast("Nhập tên phong trào và ngày tổ chức!", true);
+
+      if (!title) return showToast("Vui lòng nhập Tên phong trào!", true);
+      if (!date) return showToast("Vui lòng chọn Ngày tổ chức!", true);
 
       const res = await callAPI({ action: 'addEvent', title, date, location, points, description });
-      if (res.status === 'success') {
-        showToast(res.message);
+      if (res && res.status === 'success') {
+        showToast(res.message || "Tạo phong trào thành công!");
+        document.getElementById('evTitle').value = '';
+        document.getElementById('evLoc').value = '';
+        document.getElementById('evPoints').value = '';
+        document.getElementById('evDesc').value = '';
         document.getElementById('addEventBox').classList.add('hidden');
-        syncAllData();
+        await syncAllData();
+      } else {
+        showToast((res && res.message) ? res.message : "Không thể lưu phong trào, hãy kiểm tra Apps Script!", true);
       }
     }
 
