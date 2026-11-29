@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ Thống Quản Lý Chi Đoàn - Lớp Trưởng Lê Tiến Luân</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Thư viện tạo mã QR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Thư viện quét mã QR bằng Camera -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Chống giật cuộn trang */
+    html { scroll-behavior: smooth; overflow-y: scroll; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.2s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen">
+
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toast" class="fixed top-5 right-5 z-50 hidden px-5 py-3 rounded-xl shadow-lg text-white font-medium text-sm transition-all"></div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center">
+    <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xl flex flex-col items-center gap-3">
+      <div class="w-10 h-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-sm font-semibold text-brand-600 dark:text-blue-400">Đang đồng bộ dữ liệu Google Sheet...</p>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MÀN HÌNH ĐĂNG NHẬP (HIỂN THỊ ĐẦU TIÊN)      -->
+  <!-- ========================================== -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900">
+    <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl shadow-2xl p-8 relative">
+      <button type="button" onclick="toggleDarkMode()" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-amber-300 hover:scale-105 transition">
+        <i class="fa-solid fa-moon dark:hidden"></i>
+        <i class="fa-solid fa-sun hidden dark:inline"></i>
+      </button>
+
+      <div class="text-center mb-8">
+        <div class="w-16 h-16 bg-brand-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/30 text-2xl">
+          <i class="fa-solid fa-users-gear"></i>
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Cổng Thông Tin Chi Đoàn</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Ban cán sự: <strong class="text-brand-600 dark:text-blue-400">Lê Tiến Luân</strong> (0026410617)</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Mã số sinh viên (Tài khoản)</label>
+          <input type="text" id="loginMssv" placeholder="Ví dụ: 0026410617" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 focus:ring-2 focus:ring-brand-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Mật khẩu (Mặc định là MSSV)</label>
+          <input type="password" id="loginPass" placeholder="Nhập mật khẩu..." class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 focus:ring-2 focus:ring-brand-500 outline-none" />
+        </div>
+        <button type="button" onclick="handleLogin()" class="w-full py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-600/30 transition active:scale-98">
+          Đăng Nhập Hệ Thống
+        </button>
+      </div>
+      <p class="text-center text-xs text-slate-400 mt-6">Phiên đăng nhập tự động bảo mật và hủy sau 24 giờ.</p>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- GIAO DIỆN CHÍNH SAU KHI ĐĂNG NHẬP          -->
+  <!-- ========================================== -->
+  <div id="appScreen" class="hidden">
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700">
+      <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shadow">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-base md:text-lg text-brand-700 dark:text-blue-400 leading-tight">CHI ĐOÀN TRỰC TUYẾN</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Lớp trưởng: Lê Tiến Luân</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 md:gap-4">
+          <button type="button" onclick="syncAllData(true)" title="Làm mới dữ liệu" class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-slate-700 text-brand-600 dark:text-blue-400 flex items-center justify-center hover:bg-blue-100 transition">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+          <button type="button" onclick="toggleDarkMode()" title="Giao diện Sáng / Tối" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-amber-300 flex items-center justify-center transition">
+            <i class="fa-solid fa-moon dark:hidden"></i>
+            <i class="fa-solid fa-sun hidden dark:inline"></i>
+          </button>
+          <div class="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
+            <img id="headerAvatar" src="https://ui-avatars.com/api/?name=SV&background=2563eb&color=fff" class="w-9 h-9 rounded-full object-cover border border-brand-500" />
+            <div class="hidden sm:block text-left">
+              <p id="headerName" class="text-xs font-bold leading-none">Sinh viên</p>
+              <span id="headerRole" class="text-[11px] text-brand-600 dark:text-blue-400 font-medium">Đoàn viên</span>
+            </div>
+          </div>
+          <button type="button" onclick="logout()" class="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-400 rounded-lg hover:bg-red-100 transition">
+            Thoát
+          </button>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <nav class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto py-2 border-t border-slate-100 dark:border-slate-700/50 no-scrollbar">
+        <button type="button" onclick="switchTab('tab-events', this)" class="nav-btn active px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-brand-600 text-white transition">
+          <i class="fa-solid fa-flag mr-1.5"></i>1. Phong Trào
+        </button>
+        <button type="button" onclick="switchTab('tab-ranking', this)" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <i class="fa-solid fa-trophy mr-1.5"></i>2. Điểm & Xếp Hạng
+        </button>
+        <button type="button" onclick="switchTab('tab-proof', this)" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <i class="fa-solid fa-camera mr-1.5"></i>3. Nộp Minh Chứng
+        </button>
+        <button type="button" onclick="switchTab('tab-qr', this)" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <i class="fa-solid fa-qrcode mr-1.5"></i>4. Điểm Danh QR
+        </button>
+        <button type="button" id="navAdminBtn" onclick="switchTab('tab-admin', this)" class="nav-btn hidden px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <i class="fa-solid fa-shield-halved mr-1.5"></i>5. Quản Lý Lớp
+        </button>
+        <button type="button" onclick="switchTab('tab-profile', this)" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <i class="fa-solid fa-user-pen mr-1.5"></i>Cá Nhân
+        </button>
+      </nav>
+    </header>
+
+    <!-- NỘI DUNG CÁC TAB -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+
+      <!-- TAB 1: DANH SÁCH PHONG TRÀO -->
+      <section id="tab-events" class="tab-content active space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900 dark:text-white">Danh Sách Phong Trào & Hoạt Động</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Theo dõi các hoạt động chi đoàn đang triển khai để tham gia tích điểm.</p>
+          </div>
+          <button type="button" id="btnOpenAddEvent" onclick="document.getElementById('addEventBox').classList.toggle('hidden')" class="hidden px-4 py-2.5 bg-brand-600 text-white text-sm font-semibold rounded-xl shadow hover:bg-brand-700 transition">
+            <i class="fa-solid fa-plus mr-1"></i> Tạo Phong Trào Mới
+          </button>
+        </div>
+
+        <!-- Form tạo phong trào (Chỉ Lớp trưởng) -->
+        <div id="addEventBox" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-blue-200 dark:border-slate-700 shadow-sm space-y-4">
+          <h4 class="font-bold text-brand-600 dark:text-blue-400">Thêm Hoạt Động / Phong Trào Mới</h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input type="text" id="evTitle" placeholder="Tên phong trào (VD: Hiến máu nhân đạo)" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <input type="date" id="evDate" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <input type="text" id="evLoc" placeholder="Địa điểm tổ chức" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <input type="number" id="evPoints" placeholder="Điểm cộng dự kiến (VD: 10)" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <textarea id="evDesc" rows="2" placeholder="Mô tả yêu cầu tham gia..." class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900"></textarea>
+          <button type="button" onclick="createEvent()" class="px-6 py-2.5 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Lưu Phong Trào & Tạo Mã QR</button>
+        </div>
+
+        <div id="eventsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- TAB 2: ĐIỂM & BẢNG XẾP HẠNG -->
+      <section id="tab-ranking" class="tab-content space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold">Bảng Điểm & Xếp Hạng Thi Đua</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Tổng hợp điểm rèn luyện theo các tiêu chí do Lớp trưởng thiết lập.</p>
+          </div>
+          <!-- Công cụ Lớp trưởng chỉnh thang điểm -->
+          <div id="adminCriteriaControls" class="hidden flex gap-2">
+            <button type="button" onclick="document.getElementById('criteriaModal').classList.remove('hidden')" class="px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-xl shadow">
+              <i class="fa-solid fa-sliders mr-1"></i> Quản Lý Mục Thang Điểm
+            </button>
+          </div>
+        </div>
+
+        <!-- Modal Thêm / Sửa Mục Thang Điểm (Admin) -->
+        <div id="criteriaModal" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-blue-200 dark:border-slate-700 space-y-4">
+          <div class="flex justify-between items-center">
+            <h4 class="font-bold text-brand-600 dark:text-blue-400">Tạo / Chỉnh Sửa Mục Thang Điểm</h4>
+            <button type="button" onclick="document.getElementById('criteriaModal').classList.add('hidden')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <input type="hidden" id="editCriteriaId" />
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input type="text" id="critName" placeholder="Tên mục (VD: Ý thức học tập)" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <input type="number" id="critMax" placeholder="Điểm tối đa (VD: 20)" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <button type="button" onclick="saveCriteria()" class="px-5 py-2.5 bg-brand-600 text-white font-semibold rounded-xl">Lưu Mục Điểm</button>
+          </div>
+          <div id="criteriaListAdmin" class="flex flex-wrap gap-2 pt-2"></div>
+        </div>
+
+        <!-- Bảng Xếp Hạng Chi Tiết -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead id="rankingTableHead" class="bg-blue-50 dark:bg-slate-700/60 text-xs uppercase text-slate-600 dark:text-slate-300"></thead>
+            <tbody id="rankingTableBody" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: NỘP MINH CHỨNG -->
+      <section id="tab-proof" class="tab-content space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Form nộp minh chứng -->
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 h-fit">
+            <h3 class="text-lg font-bold text-brand-600 dark:text-blue-400"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>Gửi Minh Chứng Tham Gia</h3>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Chọn Phong Trào</label>
+              <select id="proofEventSelect" class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Chọn Hình Ảnh Minh Chứng</label>
+              <input type="file" id="proofImageInput" accept="image/*" class="w-full text-sm file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-blue-50 file:text-brand-600 font-medium" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Ghi chú thêm</label>
+              <input type="text" id="proofNote" placeholder="VD: Em tham gia ca sáng..." class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <button type="button" onclick="submitProof()" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow">Gửi Cho Lớp Trưởng</button>
+          </div>
+
+          <!-- Danh sách minh chứng đã nộp -->
+          <div class="lg:col-span-2 space-y-4">
+            <h3 class="text-lg font-bold">Lịch Sử Minh Chứng & Duyệt</h3>
+            <div id="proofsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: QUÉT MÃ QR ĐIỂM DANH -->
+      <section id="tab-qr" class="tab-content space-y-6">
+        <!-- GIAO DIỆN DÀNH CHO LỚP TRƯỞNG: MỞ MÃ QR ĐIỂM DANH -->
+        <div id="adminQrPanel" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-blue-200 dark:border-slate-700 shadow-sm">
+          <h3 class="text-lg font-bold text-brand-600 dark:text-blue-400 mb-4"><i class="fa-solid fa-qrcode mr-2"></i>Bảng Điều Khiển Mở Mã QR Điểm Danh (Lớp Trưởng)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <div class="space-y-4">
+              <label class="block text-sm font-semibold">Chọn sự kiện đang diễn ra để chiếu mã QR:</label>
+              <select id="adminQrEventSelect" onchange="renderEventQRCode()" class="w-full px-4 py-3 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900"></select>
+              <div class="p-4 rounded-xl bg-blue-50 dark:bg-slate-900 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                <p><strong>Hướng dẫn:</strong> Chiếu mã QR bên cạnh lên màn hình hoặc điện thoại để các đoàn viên quét xác nhận có mặt trực tiếp.</p>
+                <p id="qrLiveCount" class="font-bold text-brand-600 dark:text-blue-400 text-sm pt-1">Đã điểm danh: 0 sinh viên</p>
+              </div>
+            </div>
+            <div class="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border-2 border-dashed border-brand-500">
+              <div id="qrcodeDisplay"></div>
+              <p id="qrTokenLabel" class="mt-3 text-xs font-mono font-bold text-slate-700"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- GIAO DIỆN QUÉT MÃ QR (CHO SINH VIÊN & CẢ LỚP TRƯỞNG) -->
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm max-w-xl mx-auto text-center space-y-4">
+          <h3 class="text-lg font-bold"><i class="fa-solid fa-camera-retro mr-2 text-brand-600"></i>Quét Mã QR Điểm Danh Sự Kiện</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Đưa camera hướng vào mã QR của Lớp trưởng Lê Tiến Luân để xác nhận có mặt.</p>
+          
+          <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-900"></div>
+          
+          <div class="flex justify-center gap-3">
+            <button type="button" onclick="startQrScanner()" class="px-5 py-2.5 bg-brand-600 text-white text-sm font-semibold rounded-xl shadow">Mở Camera Quét</button>
+            <button type="button" onclick="stopQrScanner()" class="px-5 py-2.5 bg-slate-200 dark:bg-slate-700 text-sm font-semibold rounded-xl">Tắt Camera</button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-700">
+            <p class="text-xs text-slate-400 mb-2">Hoặc nhập mã Token sự kiện thủ công nếu camera lỗi:</p>
+            <div class="flex gap-2">
+              <input type="text" id="manualQrToken" placeholder="Nhập mã QR_..." class="flex-1 px-4 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm" />
+              <button type="button" onclick="submitAttendanceToken(document.getElementById('manualQrToken').value)" class="px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl">Xác Nhận</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lịch sử điểm danh gần đây -->
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <h4 class="font-bold mb-3">Danh Sách Đã Điểm Danh Trực Tiếp</h4>
+          <div id="attendanceList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: QUẢN LÝ DANH SÁCH LỚP (CHỈ LỚP TRƯỞNG) -->
+      <section id="tab-admin" class="tab-content space-y-6">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+          <h3 class="text-lg font-bold text-brand-600 dark:text-blue-400"><i class="fa-solid fa-user-plus mr-2"></i>Cấp Tài Khoản Đoàn Viên Mới</h3>
+          <p class="text-xs text-slate-500">Tài khoản và mật khẩu mặc định đều là Mã Số Sinh Viên.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input type="text" id="newStdMssv" placeholder="Mã số sinh viên" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <input type="text" id="newStdName" placeholder="Họ và tên sinh viên" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <button type="button" onclick="addStudent()" class="px-5 py-2.5 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Thêm Vào Danh Sách Lớp</button>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-blue-50 dark:bg-slate-700/60 text-xs uppercase">
+              <tr>
+                <th class="p-4">MSSV</th>
+                <th class="p-4">Họ và Tên</th>
+                <th class="p-4">Số điện thoại</th>
+                <th class="p-4">Gmail</th>
+                <th class="p-4">Vai trò</th>
+              </tr>
+            </thead>
+            <tbody id="studentListTable" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB CÁ NHÂN: ĐỔI MK, SĐT, GMAIL, AVATAR -->
+      <section id="tab-profile" class="tab-content">
+        <div class="max-w-xl mx-auto bg-white dark:bg-slate-800 p-8 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
+          <div class="flex items-center gap-4">
+            <img id="profileAvatarPreview" src="https://ui-avatars.com/api/?name=SV&background=2563eb&color=fff" class="w-20 h-20 rounded-full object-cover border-2 border-brand-600" />
+            <div>
+              <h3 id="profileFullName" class="text-xl font-bold">Họ Tên</h3>
+              <p id="profileMssv" class="text-sm text-brand-600 dark:text-blue-400 font-mono">MSSV: ---</p>
+              <label class="mt-2 inline-block px-3 py-1.5 bg-blue-50 dark:bg-slate-700 text-brand-600 dark:text-blue-300 text-xs font-semibold rounded-lg cursor-pointer">
+                <i class="fa-solid fa-camera mr-1"></i> Đổi Avatar
+                <input type="file" id="avatarInput" accept="image/*" onchange="previewAvatar(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-2">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Số điện thoại liên hệ</label>
+              <input type="text" id="profPhone" placeholder="Nhập số điện thoại..." class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Địa chỉ Gmail</label>
+              <input type="email" id="profEmail" placeholder="example@gmail.com" class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Đổi mật khẩu mới (Để trống nếu giữ nguyên)</label>
+              <input type="password" id="profNewPass" placeholder="Nhập mật khẩu mới..." class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+          </div>
+
+          <button type="button" onclick="saveProfile()" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow">Lưu Thay Đổi Hồ Sơ</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- JAVASCRIPT LOGIC                           -->
+  <!-- ========================================== -->
+  <script>
+    // DÁN LINK WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO ĐÂY:
+    const API_URL = "https://script.google.com/macros/s/AKfycby2obBNi9v3H7U8MNFn4MHt-5mFgYm6woECH64rYJuD-EEZiJm7XjRTUDkDBUqD0HVq/exec";
+
+    // Thời gian lưu đăng nhập: 24 giờ (tính bằng mili-giây)
+    const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
+
+    let currentUser = null;
+    let appData = { users: [], events: [], criteria: [], scores: [], submissions: [], attendance: [] };
+    let newAvatarBase64 = "";
+    let html5QrCode = null;
+
+    // KHỞI TẠO KHI MỞ TRANG
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      checkSavedSession();
+    });
+
+    // GIAO DIỆN SÁNG / TỐI
+    function initTheme() {
+      if (localStorage.getItem('theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    }
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    // THÔNG BÁO & LOADING
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed top-5 right-5 z-50 px-5 py-3 rounded-xl shadow-lg text-white font-medium text-sm ${isError ? 'bg-red-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+    function setLoading(show) {
+      document.getElementById('loader').classList.toggle('hidden', !show);
+    }
+
+    // GỌI API GOOGLE SHEET
+    async function callAPI(payload) {
+      setLoading(true);
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        setLoading(false);
+        return json;
+      } catch (err) {
+        setLoading(false);
+        showToast("Lỗi kết nối Google Sheet! Hãy kiểm tra lại API_URL.", true);
+        return { status: 'error' };
+      }
+    }
+
+    // KIỂM TRA PHIÊN ĐĂNG NHẬP TỰ HỦY
+    function checkSavedSession() {
+      const raw = localStorage.getItem('chidoan_session');
+      if (!raw) return;
+      const session = JSON.parse(raw);
+      if (new Date().getTime() > session.expiry) {
+        localStorage.removeItem('chidoan_session');
+        showToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", true);
+        return;
+      }
+      currentUser = session.user;
+      enterApp();
+    }
+
+    // ĐĂNG NHẬP
+    async function handleLogin() {
+      const mssv = document.getElementById('loginMssv').value.trim();
+      const password = document.getElementById('loginPass').value.trim();
+      if (!mssv || !password) return showToast("Vui lòng nhập đầy đủ MSSV và mật khẩu!", true);
+
+      const res = await callAPI({ action: 'login', mssv, password });
+      if (res.status === 'success') {
+        currentUser = res.user;
+        localStorage.setItem('chidoan_session', JSON.stringify({
+          user: currentUser,
+          expiry: new Date().getTime() + SESSION_DURATION_MS
+        }));
+        showToast(`Chào mừng ${currentUser.fullName}!`);
+        enterApp();
+      } else {
+        showToast(res.message || "Đăng nhập thất bại", true);
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('chidoan_session');
+      location.reload();
+    }
+
+    // VÀO GIAO DIỆN CHÍNH
+    async function enterApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+
+      updateUserUI();
+      if (currentUser.role === 'admin') {
+        document.getElementById('navAdminBtn').classList.remove('hidden');
+        document.getElementById('btnOpenAddEvent').classList.remove('hidden');
+        document.getElementById('adminCriteriaControls').classList.remove('hidden');
+        document.getElementById('adminQrPanel').classList.remove('hidden');
+      }
+      await syncAllData();
+    }
+
+    function updateUserUI() {
+      const avatarUrl = currentUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.fullName)}&background=2563eb&color=fff`;
+      document.getElementById('headerAvatar').src = avatarUrl;
+      document.getElementById('headerName').textContent = currentUser.fullName;
+      document.getElementById('headerRole').textContent = currentUser.role === 'admin' ? 'Lớp Trưởng (Admin)' : 'Đoàn Viên';
+
+      document.getElementById('profileAvatarPreview').src = avatarUrl;
+      document.getElementById('profileFullName').textContent = currentUser.fullName;
+      document.getElementById('profileMssv').textContent = `MSSV: ${currentUser.mssv}`;
+      document.getElementById('profPhone').value = currentUser.phone || '';
+      document.getElementById('profEmail').value = currentUser.email || '';
+    }
+
+    // CHUYỂN TAB KHÔNG LOAD LẠI TRANG & GIỮ NGUYÊN VỊ TRÍ CUỘN
+    function switchTab(tabId, btnEl) {
+      const currentScroll = window.scrollY;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('bg-brand-600', 'text-white');
+        b.classList.add('text-slate-600', 'dark:text-slate-300');
+      });
+      btnEl.classList.add('bg-brand-600', 'text-white');
+      btnEl.classList.remove('text-slate-600', 'dark:text-slate-300');
+      window.scrollTo(0, currentScroll);
+    }
+
+    // ĐỒNG BỘ TOÀN BỘ DỮ LIỆU TỪ GOOGLE SHEET
+    async function syncAllData(notify = false) {
+      const res = await callAPI({ action: 'getData' });
+      if (res.status === 'success') {
+        appData = res.data;
+        renderEvents();
+        renderRanking();
+        renderProofs();
+        renderAttendance();
+        renderStudentList();
+        if (notify) showToast("Đã cập nhật dữ liệu mới nhất!");
+      }
+    }
+
+    // 1. RENDER PHONG TRÀO
+    function renderEvents() {
+      const list = document.getElementById('eventsList');
+      const proofSelect = document.getElementById('proofEventSelect');
+      const adminQrSelect = document.getElementById('adminQrEventSelect');
+
+      list.innerHTML = '';
+      proofSelect.innerHTML = '';
+      adminQrSelect.innerHTML = '';
+
+      appData.events.slice().reverse().forEach(ev => {
+        list.innerHTML += `
+          <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-start gap-2 mb-2">
+                <span class="px-2.5 py-1 text-xs font-bold bg-blue-50 dark:bg-blue-900/40 text-brand-600 dark:text-blue-300 rounded-lg">+${ev.Points} điểm</span>
+                <span class="text-xs text-slate-400"><i class="fa-regular fa-calendar mr-1"></i>${ev.Date}</span>
+              </div>
+              <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1">${ev.Title}</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-3"><i class="fa-solid fa-location-dot mr-1 text-brand-500"></i>${ev.Location}</p>
+              <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">${ev.Description || 'Không có mô tả thêm.'}</p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center text-xs">
+              <span class="text-emerald-600 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>${ev.Status}</span>
+              <span class="font-mono text-slate-400">${ev.QRCodeToken}</span>
+            </div>
+          </div>
+        `;
+        proofSelect.innerHTML += `<option value="${ev.EventID}">${ev.Title}</option>`;
+        adminQrSelect.innerHTML += `<option value="${ev.QRCodeToken}" data-evid="${ev.EventID}">${ev.Title} (${ev.Date})</option>`;
+      });
+
+      if (currentUser.role === 'admin' && appData.events.length > 0) {
+        renderEventQRCode();
+      }
+    }
+
+    async function createEvent() {
+      const title = document.getElementById('evTitle').value.trim();
+      const date = document.getElementById('evDate').value;
+      const location = document.getElementById('evLoc').value.trim();
+      const points = document.getElementById('evPoints').value;
+      const description = document.getElementById('evDesc').value.trim();
+      if (!title || !date) return showToast("Nhập tên phong trào và ngày tổ chức!", true);
+
+      const res = await callAPI({ action: 'addEvent', title, date, location, points, description });
+      if (res.status === 'success') {
+        showToast(res.message);
+        document.getElementById('addEventBox').classList.add('hidden');
+        syncAllData();
+      }
+    }
+
+    // 2. RENDER BẢNG XẾP HẠNG & THANG ĐIỂM
+    function renderRanking() {
+      const thead = document.getElementById('rankingTableHead');
+      const tbody = document.getElementById('rankingTableBody');
+      const critAdmin = document.getElementById('criteriaListAdmin');
+
+      // Render các mục thang điểm để Lớp trưởng sửa
+      critAdmin.innerHTML = appData.criteria.map(c => `
+        <button type="button" onclick="editCriteria('${c.CriteriaID}', '${c.Name}', ${c.MaxPoints})" class="px-3 py-1.5 text-xs bg-blue-50 dark:bg-slate-700 text-brand-700 dark:text-blue-300 rounded-lg font-semibold">
+          ${c.Name} (Max: ${c.MaxPoints}) <i class="fa-solid fa-pen ml-1"></i>
+        </button>
+      `).join('');
+
+      // Header bảng xếp hạng
+      let headHtml = `<tr><th class="p-4">Hạng</th><th class="p-4">Đoàn Viên</th>`;
+      appData.criteria.forEach(c => {
+        headHtml += `<th class="p-4 text-center">${c.Name}<br><span class="text-[10px] text-slate-400">(Tối đa ${c.MaxPoints})</span></th>`;
+      });
+      headHtml += `<th class="p-4 text-center text-brand-600 dark:text-blue-400">Tổng Điểm</th></tr>`;
+      thead.innerHTML = headHtml;
+
+      // Tính tổng điểm từng sinh viên và sắp xếp giảm dần
+      const rankedUsers = appData.users.map(u => {
+        let total = 0;
+        let userScores = {};
+        appData.criteria.forEach(c => {
+          const found = appData.scores.find(s => String(s.MSSV) === String(u.MSSV) && String(s.CriteriaID) === String(c.CriteriaID));
+          const val = found ? Number(found.Points) : 0;
+          userScores[c.CriteriaID] = val;
+          total += val;
+        });
+        return { ...u, total, userScores };
+      }).sort((a, b) => b.total - a.total);
+
+      tbody.innerHTML = rankedUsers.map((u, idx) => {
+        let badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        let cells = appData.criteria.map(c => {
+          const val = u.userScores[c.CriteriaID];
+          if (currentUser.role === 'admin') {
+            return `<td class="p-3 text-center">
+              <input type="number" value="${val}" max="${c.MaxPoints}" min="0"
+                onchange="updateStudentScore('${u.MSSV}', '${c.CriteriaID}', this.value)"
+                class="w-16 text-center px-2 py-1 rounded-lg border dark:border-slate-600 bg-slate-50 dark:bg-slate-900 font-semibold" />
+            </td>`;
+          }
+          return `<td class="p-4 text-center font-medium">${val}</td>`;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+            <td class="p-4 font-bold text-base">${badge}</td>
+            <td class="p-4">
+              <div class="font-bold">${u.FullName}</div>
+              <div class="text-xs text-slate-400 font-mono">${u.MSSV}</div>
+            </td>
+            ${cells}
+            <td class="p-4 text-center font-extrabold text-brand-600 dark:text-blue-400 text-base">${u.total}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function editCriteria(id, name, max) {
+      document.getElementById('editCriteriaId').value = id;
+      document.getElementById('critName').value = name;
+      document.getElementById('critMax').value = max;
+    }
+
+    async function saveCriteria() {
+      const criteriaId = document.getElementById('editCriteriaId').value;
+      const name = document.getElementById('critName').value.trim();
+      const maxPoints = document.getElementById('critMax').value;
+      if (!name || !maxPoints) return showToast("Nhập tên mục và điểm tối đa!", true);
+
+      const res = await callAPI({ action: 'saveCriteria', criteriaId, name, maxPoints });
+      if (res.status === 'success') {
+        showToast(res.message);
+        document.getElementById('editCriteriaId').value = '';
+        document.getElementById('critName').value = '';
+        document.getElementById('critMax').value = '';
+        syncAllData();
+      }
+    }
+
+    async function updateStudentScore(mssv, criteriaId, points) {
+      const res = await callAPI({ action: 'updateScore', mssv, criteriaId, points });
+      if (res.status === 'success') {
+        showToast("Đã cập nhật điểm!");
+        syncAllData();
+      }
+    }
+
+    // 3. NÉN ẢNH & NỘP MINH CHỨNG
+    function compressImage(file, maxWidth = 600) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(maxWidth / img.width, 1);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.65));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitProof() {
+      const select = document.getElementById('proofEventSelect');
+      const fileInput = document.getElementById('proofImageInput');
+      const note = document.getElementById('proofNote').value.trim();
+      if (!fileInput.files[0]) return showToast("Vui lòng chọn ảnh minh chứng!", true);
+
+      const imageBase64 = await compressImage(fileInput.files[0]);
+      const res = await callAPI({
+        action: 'submitProof',
+        mssv: currentUser.mssv,
+        fullName: currentUser.fullName,
+        eventId: select.value,
+        eventTitle: select.options[select.selectedIndex]?.text || '',
+        imageBase64,
+        note
+      });
+      if (res.status === 'success') {
+        showToast(res.message);
+        fileInput.value = '';
+        document.getElementById('proofNote').value = '';
+        syncAllData();
+      }
+    }
+
+    function renderProofs() {
+      const container = document.getElementById('proofsList');
+      const items = currentUser.role === 'admin'
+        ? appData.submissions
+        : appData.submissions.filter(s => String(s.MSSV) === String(currentUser.mssv));
+
+      container.innerHTML = items.slice().reverse().map(sub => `
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="font-bold text-sm">${sub.FullName} (${sub.MSSV})</p>
+              <p class="text-xs text-brand-600 dark:text-blue-400 font-semibold">${sub.EventTitle}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${sub.Status === 'Đã duyệt' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+              ${sub.Status}
+            </span>
+          </div>
+          ${sub.ImageBase64 ? `<img src="${sub.ImageBase64}" class="w-full h-44 object-cover rounded-xl border dark:border-slate-700" />` : ''}
+          <p class="text-xs text-slate-500">${sub.Note || ''} • ${sub.Timestamp}</p>
+          ${currentUser.role === 'admin' && sub.Status !== 'Đã duyệt' ? `
+            <button type="button" onclick="approveProof('${sub.SubID}')" class="w-full py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl hover:bg-emerald-700">
+              <i class="fa-solid fa-check mr-1"></i> Duyệt Minh Chứng Này
+            </button>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function approveProof(subId) {
+      const res = await callAPI({ action: 'approveProof', subId, status: 'Đã duyệt' });
+      if (res.status === 'success') {
+        showToast(res.message);
+        syncAllData();
+      }
+    }
+
+    // 4. MÃ QR ĐIỂM DANH (LỚP TRƯỞNG TẠO - THÀNH VIÊN QUÉT)
+    function renderEventQRCode() {
+      const select = document.getElementById('adminQrEventSelect');
+      const token = select.value;
+      const evId = select.options[select.selectedIndex]?.dataset.evid;
+      const box = document.getElementById('qrcodeDisplay');
+      box.innerHTML = '';
+      if (!token) return;
+
+      new QRCode(box, { text: token, width: 200, height: 200 });
+      document.getElementById('qrTokenLabel').textContent = `Mã sự kiện: ${token}`;
+
+      const count = appData.attendance.filter(a => String(a.EventID) === String(evId)).length;
+      document.getElementById('qrLiveCount').textContent = `Đã điểm danh: ${count} sinh viên`;
+    }
+
+    function startQrScanner() {
+      if (html5QrCode) return;
+      html5QrCode = new Html5Qrcode("qr-reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        (decodedText) => {
+          stopQrScanner();
+          submitAttendanceToken(decodedText);
+        }
+      ).catch(() => showToast("Không thể mở camera. Hãy cấp quyền hoặc nhập mã thủ công!", true));
+    }
+
+    function stopQrScanner() {
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => { html5QrCode = null; });
+      }
+    }
+
+    async function submitAttendanceToken(qrToken) {
+      if (!qrToken) return showToast("Mã QR trống!", true);
+      const res = await callAPI({
+        action: 'scanQR',
+        qrToken: qrToken.trim(),
+        mssv: currentUser.mssv,
+        fullName: currentUser.fullName
+      });
+      if (res.status === 'success') {
+        showToast(res.message);
+        syncAllData();
+      } else {
+        showToast(res.message, true);
+      }
+    }
+
+    function renderAttendance() {
+      const list = document.getElementById('attendanceList');
+      list.innerHTML = appData.attendance.slice().reverse().map(a => {
+        const ev = appData.events.find(e => String(e.EventID) === String(a.EventID));
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+            <p class="font-bold text-brand-600 dark:text-blue-400">${a.FullName} (${a.MSSV})</p>
+            <p class="text-xs font-medium">${ev ? ev.Title : a.EventID}</p>
+            <p class="text-[11px] text-slate-400 mt-1"><i class="fa-regular fa-clock mr-1"></i>${a.Timestamp}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 5. QUẢN LÝ DANH SÁCH LỚP
+    async function addStudent() {
+      const mssv = document.getElementById('newStdMssv').value.trim();
+      const fullName = document.getElementById('newStdName').value.trim();
+      if (!mssv || !fullName) return showToast("Nhập đủ MSSV và Họ Tên!", true);
+
+      const res = await callAPI({ action: 'addUser', mssv, fullName });
+      if (res.status === 'success') {
+        showToast(res.message);
+        document.getElementById('newStdMssv').value = '';
+        document.getElementById('newStdName').value = '';
+        syncAllData();
+      } else {
+        showToast(res.message, true);
+      }
+    }
+
+    function renderStudentList() {
+      const tbody = document.getElementById('studentListTable');
+      tbody.innerHTML = appData.users.map(u => `
+        <tr>
+          <td class="p-4 font-mono font-bold">${u.MSSV}</td>
+          <td class="p-4 font-semibold">${u.FullName}</td>
+          <td class="p-4">${u.Phone || '-'}</td>
+          <td class="p-4">${u.Email || '-'}</td>
+          <td class="p-4"><span class="px-2 py-1 text-xs rounded-lg ${u.Role === 'admin' ? 'bg-blue-100 text-brand-700 font-bold' : 'bg-slate-100 dark:bg-slate-700'}">${u.Role === 'admin' ? 'Lớp trưởng' : 'Đoàn viên'}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // CÁ NHÂN: ĐỔI AVATAR, MK, SĐT, GMAIL
+    async function previewAvatar(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      newAvatarBase64 = await compressImage(file, 200);
+      document.getElementById('profileAvatarPreview').src = newAvatarBase64;
+    }
+
+    async function saveProfile() {
+      const phone = document.getElementById('profPhone').value.trim();
+      const email = document.getElementById('profEmail').value.trim();
+      const newPassword = document.getElementById('profNewPass').value.trim();
+
+      const res = await callAPI({
+        action: 'updateProfile',
+        mssv: currentUser.mssv,
+        phone,
+        email,
+        newPassword,
+        avatar: newAvatarBase64
+      });
+
+      if (res.status === 'success') {
+        showToast(res.message);
+        currentUser.phone = phone;
+        currentUser.email = email;
+        if (newAvatarBase64) currentUser.avatar = newAvatarBase64;
+
+        // Cập nhật lại session đang lưu
+        const session = JSON.parse(localStorage.getItem('chidoan_session'));
+        session.user = currentUser;
+        localStorage.setItem('chidoan_session', JSON.stringify(session));
+
+        document.getElementById('profNewPass').value = '';
+        updateUserUI();
+        syncAllData();
+      }
+    }
+  </script>
+</body>
+</html>
