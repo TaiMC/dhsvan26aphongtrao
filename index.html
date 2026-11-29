@@ -42,7 +42,7 @@
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen">
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen pb-20">
 
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed top-5 right-5 z-50 hidden px-5 py-3 rounded-xl shadow-lg text-white font-medium text-sm transition-all max-w-sm"></div>
@@ -55,7 +55,26 @@
     </div>
   </div>
 
-  <!-- BẢNG CHỌN TÔNG MÀU GIAO DIỆN (6 TÔNG MÀU) -->
+  <!-- THANH NỔI XÁC NHẬN & ĐỒNG BỘ 1 LÚC (BATCH SYNC BAR) -->
+  <div id="batchSyncBar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-xl bg-slate-900 dark:bg-slate-800 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-brand-500 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span class="w-8 h-8 rounded-xl bg-amber-500 text-slate-900 font-extrabold flex items-center justify-center text-sm" id="pendingCountBadge">0</span>
+      <div>
+        <p class="text-sm font-bold leading-tight">Có thao tác chưa lưu lên Sheet</p>
+        <p class="text-[11px] text-slate-300">Bấm Xác nhận để đồng bộ tất cả cùng lúc</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" onclick="discardPendingQueue()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200 transition">
+        Hủy bỏ
+      </button>
+      <button type="button" onclick="commitBatchQueue()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-extrabold shadow-lg transition flex items-center gap-1.5">
+        <i class="fa-solid fa-cloud-arrow-up"></i> Xác Nhận & Lưu
+      </button>
+    </div>
+  </div>
+
+  <!-- BẢNG CHỌN TÔNG MÀU GIAO DIỆN -->
   <div id="themePickerMenu" class="hidden fixed top-16 right-4 z-50 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-64 space-y-3">
     <p class="text-xs font-bold uppercase text-slate-500">Chọn Tông Màu Giao Diện</p>
     <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
@@ -98,7 +117,7 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MÀN HÌNH ĐĂNG NHẬP (MẶC ĐỊNH TRỐNG SẠCH)   -->
+  <!-- MÀN HÌNH ĐĂNG NHẬP                         -->
   <!-- ========================================== -->
   <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-600 via-brand-700 to-slate-900">
     <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl shadow-2xl p-8 relative">
@@ -154,7 +173,7 @@
         </div>
 
         <div class="flex items-center gap-2 md:gap-3">
-          <button type="button" onclick="syncAllData(true)" title="Làm mới dữ liệu" class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-slate-700 text-brand-600 flex items-center justify-center hover:opacity-80 transition">
+          <button type="button" onclick="syncAllData(true)" title="Làm mới dữ liệu từ Sheet" class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-slate-700 text-brand-600 flex items-center justify-center hover:opacity-80 transition">
             <i class="fa-solid fa-rotate"></i>
           </button>
           <button type="button" onclick="document.getElementById('themePickerMenu').classList.toggle('hidden')" title="Đổi tông màu giao diện" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-brand-600 dark:text-amber-300 flex items-center justify-center transition">
@@ -173,7 +192,6 @@
         </div>
       </div>
 
-      <!-- THANH ĐIỀU HƯỚNG -->
       <nav class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto py-2 border-t border-slate-100 dark:border-slate-700/50">
         <button type="button" data-tab="tab-events" onclick="switchTab('tab-events', this)" class="nav-btn active px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-brand-600 text-white transition">
           <i class="fa-solid fa-flag mr-1.5"></i>1. Phong Trào
@@ -200,7 +218,7 @@
     </header>
 
     <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-      <!-- BANNER THÔNG BÁO NỔI BẬT NGAY GIAO DIỆN CHÍNH -->
+      <!-- BANNER THÔNG BÁO NỔI BẬT -->
       <div id="topAnnouncementBanner" class="hidden bg-brand-50 dark:bg-slate-800 border border-brand-200 dark:border-slate-700 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <span class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-bell"></i></span>
@@ -213,7 +231,7 @@
       </div>
 
       <!-- ========================================== -->
-      <!-- TAB 1: PHONG TRÀO & TRẠNG THÁI THAM GIA    -->
+      <!-- TAB 1: PHONG TRÀO                          -->
       <!-- ========================================== -->
       <section id="tab-events" class="tab-content active space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -226,7 +244,6 @@
           </button>
         </div>
 
-        <!-- Form Thêm / Sửa Phong Trào (Chi hội trưởng) -->
         <div id="addEventBox" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-brand-200 dark:border-slate-700 shadow-sm space-y-4">
           <div class="flex justify-between items-center">
             <h4 id="eventFormTitle" class="font-bold text-brand-600">Thêm Hoạt Động / Phong Trào Mới</h4>
@@ -252,7 +269,6 @@
           <button type="button" onclick="saveEvent()" class="px-6 py-2.5 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Lưu Phong Trào & Phát Thông Báo</button>
         </div>
 
-        <!-- Modal Phân Công / Random -->
         <div id="assignModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 flex items-center justify-center p-4">
           <div class="bg-white dark:bg-slate-800 w-full max-w-2xl rounded-3xl shadow-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3">
@@ -287,7 +303,7 @@
 
             <div class="flex justify-end gap-3 pt-2">
               <button type="button" onclick="document.getElementById('assignModal').classList.add('hidden')" class="px-5 py-2.5 bg-slate-100 dark:bg-slate-700 text-sm font-semibold rounded-xl">Hủy</button>
-              <button type="button" onclick="saveAssignedMembers()" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow">Lưu Danh Sách</button>
+              <button type="button" onclick="saveAssignedMembers()" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow">Lưu Vào Hàng Đợi</button>
             </div>
           </div>
         </div>
@@ -296,7 +312,7 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- TAB 2: ĐIỂM, XẾP HẠNG, DẤU ĐỎ & CỘNG/TRỪ   -->
+      <!-- TAB 2: ĐIỂM, XẾP HẠNG & CỘNG/TRỪ ĐIỂM      -->
       <!-- ========================================== -->
       <section id="tab-ranking" class="tab-content space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -314,21 +330,19 @@
           </div>
         </div>
 
-        <!-- Modal Cộng / Trừ điểm hội viên (Chi hội trưởng) -->
         <div id="pointAdjustModal" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-brand-200 dark:border-slate-700 space-y-4 shadow-sm">
           <div class="flex justify-between items-center">
-            <h4 class="font-bold text-brand-600">Cộng / Trừ Điểm Tích Cực Hoặc Vi Phạm Dấu Đỏ</h4>
+            <h4 class="font-bold text-brand-600">Cộng / Trừ Điểm Tích Cực Hoặc Vi Phạm Dấu Đỏ (Thêm vào hàng đợi lưu)</h4>
             <button type="button" onclick="document.getElementById('pointAdjustModal').classList.add('hidden')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
             <select id="adjMemberSelect" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900"></select>
             <input type="number" id="adjPoints" placeholder="Số điểm (VD: 5 hoặc -5)" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
             <input type="text" id="adjReason" placeholder="Lý do (VD: Tích cực / Trừ 3 dấu đỏ)" class="px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-            <button type="button" onclick="submitPointAdjustment()" class="px-5 py-2.5 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Xác Nhận Cộng / Trừ</button>
+            <button type="button" onclick="queuePointAdjustment()" class="px-5 py-2.5 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Thêm Cộng / Trừ</button>
           </div>
         </div>
 
-        <!-- Modal Lịch sử điểm & Dấu đỏ -->
         <div id="scoreHistoryModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 flex items-center justify-center p-4">
           <div class="bg-white dark:bg-slate-800 w-full max-w-xl rounded-3xl shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3">
@@ -363,7 +377,7 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- TAB 3: MINH CHỨNG, HỦY DUYỆT & LỊCH SỬ XÓA -->
+      <!-- TAB 3: MINH CHỨNG (DUYỆT HÀNG LOẠT)        -->
       <!-- ========================================== -->
       <section id="tab-proof" class="tab-content space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -404,7 +418,6 @@
       <!-- TAB 4: ĐIỂM DANH QR & ĐIỂM DANH HỘ         -->
       <!-- ========================================== -->
       <section id="tab-qr" class="tab-content space-y-6">
-        <!-- Bảng điều khiển QR & Điểm danh hộ (Dành cho Chi hội trưởng hoặc người được cấp quyền QR) -->
         <div id="adminQrPanel" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-brand-200 dark:border-slate-700 shadow-sm space-y-6">
           <h3 class="text-lg font-bold text-brand-600"><i class="fa-solid fa-qrcode mr-2"></i>Quản Lý Điểm Danh Sự Kiện (Ban Cán Sự & Người Được Cấp Quyền)</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
@@ -422,14 +435,12 @@
             </div>
           </div>
 
-          <!-- Bảng Điểm Danh Hộ / Rút Lại Xác Nhận -->
           <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
-            <h4 class="font-bold text-sm text-brand-700 dark:text-brand-500"><i class="fa-solid fa-user-check mr-1.5"></i>Điểm Danh Giúp Hoặc Rút Lại Xác Nhận Điểm Danh (Cho Sự Kiện Đang Chọn)</h4>
+            <h4 class="font-bold text-sm text-brand-700 dark:text-brand-500"><i class="fa-solid fa-user-check mr-1.5"></i>Điểm Danh Giúp Hoặc Rút Lại Xác Nhận (Tích chọn hàng loạt rồi bấm Xác Nhận & Lưu)</h4>
             <div id="manualAttendanceGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto p-1"></div>
           </div>
         </div>
 
-        <!-- Camera Quét QR cho Hội viên -->
         <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm max-w-xl mx-auto text-center space-y-4">
           <h3 class="text-lg font-bold"><i class="fa-solid fa-camera-retro mr-2 text-brand-600"></i>Quét Mã QR Điểm Danh</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">Đưa camera hướng vào mã QR do Chi hội trưởng Lê Tiến Luân hoặc Ban cán sự mở.</p>
@@ -447,7 +458,7 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- TAB 5: BẢNG TIN THÔNG BÁO CHI HỘI          -->
+      <!-- TAB 5: BẢNG TIN THÔNG BÁO                  -->
       <!-- ========================================== -->
       <section id="tab-announce" class="tab-content space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -457,10 +468,9 @@
           </div>
         </div>
 
-        <!-- Form Đăng Thông Báo (Chi hội trưởng hoặc hội viên được cấp quyền announce) -->
         <div id="createAnnounceBox" class="hidden bg-white dark:bg-slate-800 p-6 rounded-2xl border border-brand-200 dark:border-slate-700 shadow-sm space-y-4">
           <h4 class="font-bold text-brand-600"><i class="fa-solid fa-pen-to-square mr-1.5"></i>Soạn Thông Báo Mới Đăng Lên Chi Hội</h4>
-          <input type="text" id="annTitleInput" placeholder="Tiêu đề thông báo (VD: Nhắc nhở nộp minh chứng tuần này)" class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          <input type="text" id="annTitleInput" placeholder="Tiêu đề thông báo" class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
           <textarea id="annContentInput" rows="3" placeholder="Nội dung chi tiết thông báo..." class="w-full px-4 py-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-900"></textarea>
           <button type="button" onclick="createAnnouncement()" class="px-6 py-2.5 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Đăng Thông Báo</button>
         </div>
@@ -496,7 +506,7 @@
               <tr>
                 <th class="p-4">Hội Viên</th>
                 <th class="p-4">Liên Hệ</th>
-                <th class="p-4">Cấp Quyền Phụ Trách Chi Hội</th>
+                <th class="p-4">Cấp Quyền Phụ Trách (Tích nhiều người rồi bấm Xác Nhận & Lưu)</th>
                 <th class="p-4 text-center">Thao Tác</th>
               </tr>
             </thead>
@@ -506,7 +516,7 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- TAB CÁ NHÂN & XÓA AVATAR                   -->
+      <!-- TAB CÁ NHÂN                                -->
       <!-- ========================================== -->
       <section id="tab-profile" class="tab-content">
         <div class="max-w-xl mx-auto bg-white dark:bg-slate-800 p-8 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
@@ -556,6 +566,7 @@
 
     let currentUser = null;
     let appData = { users: [], events: [], adjustments: [], submissions: [], attendance: [], announcements: [] };
+    let pendingQueue = []; // Hàng đợi các thao tác chờ đồng bộ 1 lúc
     let newAvatarBase64 = "";
     let clearAvatarFlag = false;
     let proofViewMode = "active";
@@ -572,7 +583,6 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
-      // Đảm bảo ô đăng nhập luôn trống sạch trên máy mới
       document.getElementById('loginMssv').value = '';
       document.getElementById('loginPass').value = '';
       checkSavedSession();
@@ -641,11 +651,58 @@
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'HV')}&background=2563eb&color=fff`;
     }
 
-    // Kiểm tra quyền của người dùng hiện tại
     function hasPerm(permName) {
       if (!currentUser) return false;
       if (currentUser.role === 'admin') return true;
       return Array.isArray(currentUser.permissions) && currentUser.permissions.includes(permName);
+    }
+
+    // ========================================================
+    // HỆ THỐNG HÀNG ĐỢI ĐỒNG BỘ 1 LÚC (BATCH QUEUE)
+    // ========================================================
+    function pushToQueue(actionPayload) {
+      pendingQueue.push(actionPayload);
+      updateBatchBarUI();
+      renderAllViews();
+    }
+
+    function updateBatchBarUI() {
+      const bar = document.getElementById('batchSyncBar');
+      const badge = document.getElementById('pendingCountBadge');
+      if (pendingQueue.length > 0) {
+        badge.textContent = pendingQueue.length;
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    async function discardPendingQueue() {
+      if (!confirm("Hủy toàn bộ các thay đổi chưa lưu và tải lại dữ liệu gốc?")) return;
+      pendingQueue = [];
+      updateBatchBarUI();
+      await syncAllData(true);
+    }
+
+    async function commitBatchQueue() {
+      if (pendingQueue.length === 0) return;
+      const opsToSend = [...pendingQueue];
+      const res = await callAPI({ action: 'batchExecute', operations: opsToSend });
+      if (res && res.status === 'success') {
+        pendingQueue = [];
+        updateBatchBarUI();
+        showToast(res.message);
+        await syncAllData();
+      }
+    }
+
+    function renderAllViews() {
+      renderAnnouncements();
+      renderEvents();
+      renderRanking();
+      renderProofs();
+      renderAttendance();
+      renderStudentList();
     }
 
     async function callAPI(payload) {
@@ -724,7 +781,6 @@
 
       await syncAllData();
 
-      // Hiển thị popup thông báo ngay sau khi đăng nhập nếu có thông báo mới
       if (justLoggedIn && appData.announcements.length > 0 && !welcomeShown) {
         welcomeShown = true;
         const latest = appData.announcements.slice().reverse().slice(0, 3);
@@ -751,7 +807,6 @@
       document.getElementById('profPhone').value = currentUser.phone || '';
       document.getElementById('profEmail').value = currentUser.email || '';
 
-      // Quyền quản trị & quyền được cấp
       document.getElementById('navAdminBtn').classList.toggle('hidden', currentUser.role !== 'admin');
       document.getElementById('btnOpenAddEvent').classList.toggle('hidden', currentUser.role !== 'admin');
       document.getElementById('btnOpenAdjustModal').classList.toggle('hidden', currentUser.role !== 'admin');
@@ -778,6 +833,12 @@
     }
 
     async function syncAllData(notify = false) {
+      if (pendingQueue.length > 0 && notify) {
+        if (!confirm("Bạn đang có thay đổi chưa bấm Xác nhận lưu. Làm mới sẽ xóa các thay đổi tạm này, tiếp tục?")) return;
+        pendingQueue = [];
+        updateBatchBarUI();
+      }
+
       const res = await callAPI({ action: 'getData' });
       if (res && res.status === 'success' && res.data) {
         appData = {
@@ -789,7 +850,6 @@
           announcements: res.data.announcements || []
         };
 
-        // Cập nhật lại quyền mới nhất của user đang đăng nhập từ server
         const freshMe = appData.users.find(u => String(u.MSSV).trim() === String(currentUser.mssv).trim());
         if (freshMe) {
           try { currentUser.permissions = JSON.parse(freshMe.Permissions || '[]'); } catch (e) { currentUser.permissions = []; }
@@ -801,18 +861,13 @@
           applyRoleUI();
         }
 
-        renderAnnouncements();
-        renderEvents();
-        renderRanking();
-        renderProofs();
-        renderAttendance();
-        renderStudentList();
+        renderAllViews();
         if (notify) showToast("Đã cập nhật dữ liệu mới nhất!");
       }
     }
 
     // ========================================================
-    // TÍNH TOÁN ĐIỂM, TRẠNG THÁI THAM GIA & DẤU ĐỎ (CỐT LÕI)
+    // TÍNH TOÁN ĐIỂM & DẤU ĐỎ
     // ========================================================
     function isEventExpired(ev) {
       if (ev.Status === 'Đã kết thúc') return true;
@@ -846,53 +901,21 @@
 
           if (approvedSub) {
             eventPointsTotal += pts;
-            // Nếu chủ động tham gia phong trào không bắt buộc -> tính 1 lần hoàn thành để gỡ dấu đỏ
-            if (ev.IsMandatoryAll !== 'TRUE') {
-              completedExtraCount++;
-            }
-            eventBreakdown.push({
-              eventId: evId,
-              title: ev.Title,
-              status: 'Đã tham gia',
-              points: pts,
-              isRedFlag: false
-            });
+            if (ev.IsMandatoryAll !== 'TRUE') completedExtraCount++;
+            eventBreakdown.push({ eventId: evId, title: ev.Title, status: 'Đã tham gia', points: pts, isRedFlag: false });
           } else if (isParticipant) {
-            const expired = isEventExpired(ev);
-            if (expired) {
-              // Quá thời hạn / kết thúc mà chưa duyệt minh chứng -> Chưa tham gia & nhận 1 dấu đỏ
+            if (isEventExpired(ev)) {
               redFlagsRaw++;
-              eventBreakdown.push({
-                eventId: evId,
-                title: ev.Title,
-                status: 'Chưa tham gia (Quá hạn)',
-                points: 0,
-                isRedFlag: true
-              });
+              eventBreakdown.push({ eventId: evId, title: ev.Title, status: 'Chưa tham gia (Quá hạn)', points: 0, isRedFlag: true });
             } else {
-              eventBreakdown.push({
-                eventId: evId,
-                title: ev.Title,
-                status: 'Đang thực hiện / Chờ duyệt',
-                points: 0,
-                isRedFlag: false
-              });
+              eventBreakdown.push({ eventId: evId, title: ev.Title, status: 'Đang thực hiện / Chờ duyệt', points: 0, isRedFlag: false });
             }
           } else {
-            eventBreakdown.push({
-              eventId: evId,
-              title: ev.Title,
-              status: 'Không đăng ký',
-              points: 0,
-              isRedFlag: false
-            });
+            eventBreakdown.push({ eventId: evId, title: ev.Title, status: 'Không đăng ký', points: 0, isRedFlag: false });
           }
         });
 
-        // Mỗi phong trào chủ động tham gia hoàn thành gỡ được 1 dấu đỏ cũ
         const activeRedFlags = Math.max(0, redFlagsRaw - completedExtraCount);
-
-        // Điểm cộng / trừ từ Chi hội trưởng
         const userAdjs = appData.adjustments.filter(a => String(a.MSSV).trim() === mssv);
         const adjTotal = userAdjs.reduce((sum, a) => sum + Number(a.Points || 0), 0);
 
@@ -911,7 +934,7 @@
     }
 
     // ========================================================
-    // 1. PHONG TRÀO & PHÂN CÔNG (BAO GỒM CẢ CHI HỘI TRƯỞNG)
+    // 1. PHONG TRÀO
     // ========================================================
     function openEventForm(eventId = '') {
       const box = document.getElementById('addEventBox');
@@ -973,13 +996,9 @@
       }
     }
 
-    async function deleteEvent(eventId) {
-      if (!confirm("Bạn có chắc chắn muốn xóa phong trào này?")) return;
-      const res = await callAPI({ action: 'deleteEvent', eventId });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        await syncAllData();
-      }
+    function deleteEvent(eventId) {
+      appData.events = appData.events.filter(e => String(e.EventID) !== String(eventId));
+      pushToQueue({ action: 'deleteEvent', eventId });
     }
 
     async function toggleJoinEvent(eventId) {
@@ -1001,7 +1020,6 @@
       let assigned = [];
       try { assigned = JSON.parse(ev.AssignedMembers || '[]'); } catch (e) { assigned = []; }
 
-      // Chi hội trưởng cũng là thành viên trong lớp nên hiển thị đầy đủ tất cả mọi người
       const sortedLowToHigh = getMemberAnalytics().sort((a, b) => a.total - b.total);
       const checklist = document.getElementById('assignChecklist');
 
@@ -1051,21 +1069,21 @@
       showToast(`Đã chọn ngẫu nhiên ${selectedMssvs.size} hội viên từ nhóm ít điểm nhất!`);
     }
 
-    async function saveAssignedMembers() {
+    function saveAssignedMembers() {
       const eventId = document.getElementById('assignEventId').value;
       const assignedList = Array.from(document.querySelectorAll('.assign-chk:checked')).map(c => String(c.value));
-      const res = await callAPI({ action: 'assignEventMembers', eventId, assignedList });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        document.getElementById('assignModal').classList.add('hidden');
-        await syncAllData();
-      }
+      const ev = appData.events.find(e => String(e.EventID) === String(eventId));
+      if (ev) ev.AssignedMembers = JSON.stringify(assignedList);
+
+      document.getElementById('assignModal').classList.add('hidden');
+      pushToQueue({ action: 'assignEventMembers', eventId, assignedList });
     }
 
     function renderEvents() {
       const list = document.getElementById('eventsList');
       const proofSelect = document.getElementById('proofEventSelect');
       const adminQrSelect = document.getElementById('adminQrEventSelect');
+      const prevQrVal = adminQrSelect.value;
 
       list.innerHTML = '';
       proofSelect.innerHTML = '';
@@ -1088,7 +1106,6 @@
         const isFull = maxP > 0 && assigned.length >= maxP;
         const expired = isEventExpired(ev);
 
-        // Kiểm tra trạng thái minh chứng của bản thân
         const myApprovedSub = appData.submissions.find(s =>
           String(s.MSSV).trim() === myMssv &&
           String(s.EventID).trim() === String(ev.EventID).trim() &&
@@ -1169,11 +1186,14 @@
         adminQrSelect.innerHTML += `<option value="${ev.QRCodeToken}" data-evid="${ev.EventID}">${ev.Title} (${cleanDate})</option>`;
       });
 
+      if (prevQrVal && Array.from(adminQrSelect.options).some(o => o.value === prevQrVal)) {
+        adminQrSelect.value = prevQrVal;
+      }
       if (hasPerm('qr') && appData.events.length > 0) renderEventQRCode();
     }
 
     // ========================================================
-    // 2. BẢNG XẾP HẠNG (CÓ AVATAR), CỘNG/TRỪ ĐIỂM & XUẤT EXCEL
+    // 2. BẢNG XẾP HẠNG & CỘNG/TRỪ ĐIỂM (BATCH QUEUE)
     // ========================================================
     function renderRanking() {
       const tbody = document.getElementById('rankingTableBody');
@@ -1186,9 +1206,8 @@
         let badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
         const avatarSrc = u.Avatar || getDefaultAvatar(u.FullName);
 
-        // Hiển thị các chấm đỏ trực quan
         let redFlagDisplay = u.activeRedFlags > 0
-          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-100 text-red-700 font-bold text-xs" title="Chưa hoàn thành ${u.activeRedFlags} nhiệm vụ">
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-100 text-red-700 font-bold text-xs">
                <i class="fa-solid fa-circle text-red-600 text-[9px]"></i> ${u.activeRedFlags}
              </span>`
           : `<span class="text-xs text-slate-400">0</span>`;
@@ -1222,25 +1241,25 @@
       }).join('');
     }
 
-    async function submitPointAdjustment() {
+    function queuePointAdjustment() {
       const mssv = document.getElementById('adjMemberSelect').value;
-      const points = document.getElementById('adjPoints').value;
+      const points = Number(document.getElementById('adjPoints').value);
       const reason = document.getElementById('adjReason').value.trim();
       if (!mssv || !points || !reason) return showToast("Nhập đầy đủ hội viên, số điểm (+ hoặc -) và lý do!", true);
 
-      const res = await callAPI({
-        action: 'addPointAdjustment',
-        mssv,
-        points,
-        reason,
-        createdBy: currentUser.fullName
+      // Cập nhật hiển thị tạm thời ngay lập tức
+      appData.adjustments.push({
+        AdjID: 'TEMP_' + new Date().getTime(),
+        MSSV: mssv,
+        Points: points,
+        Reason: reason,
+        Timestamp: 'Chờ lưu đồng bộ...',
+        CreatedBy: currentUser.fullName
       });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        document.getElementById('adjPoints').value = '';
-        document.getElementById('adjReason').value = '';
-        await syncAllData();
-      }
+
+      document.getElementById('adjPoints').value = '';
+      document.getElementById('adjReason').value = '';
+      pushToQueue({ action: 'addPointAdjustment', mssv, points, reason, createdBy: currentUser.fullName });
     }
 
     function openScoreHistory(mssv) {
@@ -1284,28 +1303,16 @@
       document.getElementById('scoreHistoryModal').classList.remove('hidden');
     }
 
-    // Xuất Excel với từng cột phong trào tham gia & điểm số tương ứng của mỗi bạn
     function exportRankingToExcel() {
       const ranked = getMemberAnalytics();
       const rows = ranked.map((u, idx) => {
-        let rowObj = {
-          'Hạng': idx + 1,
-          'MSSV': String(u.MSSV),
-          'Họ và Tên': u.FullName
-        };
-
-        // Tạo cột riêng cho từng phong trào
+        let rowObj = { 'Hạng': idx + 1, 'MSSV': String(u.MSSV), 'Họ và Tên': u.FullName };
         appData.events.forEach(ev => {
           const found = u.eventBreakdown.find(b => b.eventId === String(ev.EventID).trim());
-          if (found && found.status === 'Đã tham gia') {
-            rowObj[`PT: ${ev.Title}`] = `${found.points}đ (Đã tham gia)`;
-          } else if (found && found.isRedFlag) {
-            rowObj[`PT: ${ev.Title}`] = `0đ (Chưa tham gia - Dấu đỏ)`;
-          } else {
-            rowObj[`PT: ${ev.Title}`] = `0đ`;
-          }
+          if (found && found.status === 'Đã tham gia') rowObj[`PT: ${ev.Title}`] = `${found.points}đ (Đã tham gia)`;
+          else if (found && found.isRedFlag) rowObj[`PT: ${ev.Title}`] = `0đ (Chưa tham gia - Dấu đỏ)`;
+          else rowObj[`PT: ${ev.Title}`] = `0đ`;
         });
-
         rowObj['Tổng Điểm Phong Trào'] = u.eventPointsTotal;
         rowObj['Điểm Cộng/Trừ Tinh Thần'] = u.adjTotal;
         rowObj['Số Dấu Đỏ Còn Lại'] = u.activeRedFlags;
@@ -1321,7 +1328,7 @@
     }
 
     // ========================================================
-    // 3. MINH CHỨNG: DUYỆT / HỦY DUYỆT / XÓA & LỊCH SỬ XÓA
+    // 3. MINH CHỨNG (BẤM DUYỆT / HỦY / XÓA TỨC THÌ -> ĐỒNG BỘ 1 LÚC)
     // ========================================================
     function setProofView(mode) {
       proofViewMode = mode;
@@ -1387,11 +1394,9 @@
         ? appData.submissions
         : appData.submissions.filter(s => String(s.MSSV).trim() === String(currentUser.mssv).trim());
 
-      if (proofViewMode === 'deleted') {
-        items = items.filter(s => s.Status === 'Đã xóa');
-      } else {
-        items = items.filter(s => s.Status !== 'Đã xóa');
-      }
+      items = proofViewMode === 'deleted'
+        ? items.filter(s => s.Status === 'Đã xóa')
+        : items.filter(s => s.Status !== 'Đã xóa');
 
       if (items.length === 0) {
         container.innerHTML = `<p class="text-sm text-slate-400 col-span-full py-6 text-center">${proofViewMode === 'deleted' ? 'Chưa có minh chứng nào trong lịch sử đã xóa.' : 'Chưa có minh chứng nào.'}</p>`;
@@ -1444,22 +1449,30 @@
       }).join('');
     }
 
-    async function handleProofAction(subId, mode) {
-      if (mode === 'delete' && !confirm("Xóa minh chứng này? (Sẽ lưu vào lịch sử đã xóa và trừ lại điểm nếu đã duyệt)")) return;
-      const res = await callAPI({
-        action: 'updateProofStatus',
-        subId,
-        mode,
-        actorName: currentUser.fullName
-      });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        syncAllData();
+    // Cập nhật ngay lập tức trên giao diện và đẩy vào hàng đợi đồng bộ 1 lúc
+    function handleProofAction(subId, mode) {
+      const sub = appData.submissions.find(s => String(s.SubID) === String(subId));
+      if (!sub) return;
+
+      if (mode === 'approve') {
+        const ev = appData.events.find(e => String(e.EventID).trim() === String(sub.EventID).trim());
+        sub.Status = 'Đã duyệt';
+        sub.PointsAwarded = ev ? Number(ev.Points || 0) : 0;
+      } else if (mode === 'unapprove') {
+        sub.Status = 'Chờ duyệt';
+        sub.PointsAwarded = 0;
+      } else if (mode === 'delete') {
+        sub.Status = 'Đã xóa';
+        sub.PointsAwarded = 0;
+        sub.DeletedBy = currentUser.fullName;
+        sub.DeletedAt = 'Chờ đồng bộ...';
       }
+
+      pushToQueue({ action: 'updateProofStatus', subId, mode, actorName: currentUser.fullName });
     }
 
     // ========================================================
-    // 4. ĐIỂM DANH QR & ĐIỂM DANH HỘ / RÚT LẠI XÁC NHẬN
+    // 4. ĐIỂM DANH QR & ĐIỂM DANH HỘ HÀNG LOẠT
     // ========================================================
     function renderEventQRCode() {
       const select = document.getElementById('adminQrEventSelect');
@@ -1475,13 +1488,11 @@
       const eventAtts = appData.attendance.filter(a => String(a.EventID) === String(evId));
       document.getElementById('qrLiveCount').textContent = `Đã điểm danh: ${eventAtts.length} hội viên`;
 
-      // Render danh sách điểm danh hộ / rút lại xác nhận cho sự kiện đang chọn
       const grid = document.getElementById('manualAttendanceGrid');
       const evObj = appData.events.find(e => String(e.EventID) === String(evId));
       let assigned = [];
       try { assigned = JSON.parse(evObj?.AssignedMembers || '[]'); } catch (e) { assigned = []; }
 
-      // Lọc các thành viên thuộc danh sách tham gia (hoặc cả lớp nếu bắt buộc cả lớp)
       const eligibleUsers = evObj?.IsMandatoryAll === 'TRUE'
         ? appData.users
         : appData.users.filter(u => assigned.includes(String(u.MSSV).trim()));
@@ -1507,12 +1518,20 @@
       }
     }
 
-    async function toggleManualAttendance(eventId, mssv, fullName) {
-      const res = await callAPI({ action: 'toggleManualAttendance', eventId, mssv, fullName });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        await syncAllData();
+    function toggleManualAttendance(eventId, mssv, fullName) {
+      const idx = appData.attendance.findIndex(a => String(a.EventID) === String(eventId) && String(a.MSSV).trim() === String(mssv).trim());
+      if (idx >= 0) {
+        appData.attendance.splice(idx, 1);
+      } else {
+        appData.attendance.push({
+          AttID: 'TEMP_' + new Date().getTime(),
+          EventID: eventId,
+          MSSV: mssv,
+          FullName: fullName,
+          Timestamp: 'Chờ lưu đồng bộ... (Điểm danh hộ)'
+        });
       }
+      pushToQueue({ action: 'toggleManualAttendance', eventId, mssv, fullName });
     }
 
     function startQrScanner() {
@@ -1570,12 +1589,7 @@
       const content = document.getElementById('annContentInput').value.trim();
       if (!title || !content) return showToast("Nhập đầy đủ tiêu đề và nội dung thông báo!", true);
 
-      const res = await callAPI({
-        action: 'saveAnnouncement',
-        title,
-        content,
-        author: currentUser.fullName
-      });
+      const res = await callAPI({ action: 'saveAnnouncement', title, content, author: currentUser.fullName });
       if (res && res.status === 'success') {
         showToast(res.message);
         document.getElementById('annTitleInput').value = '';
@@ -1584,13 +1598,9 @@
       }
     }
 
-    async function deleteAnnouncement(annId) {
-      if (!confirm("Xóa thông báo này?")) return;
-      const res = await callAPI({ action: 'deleteAnnouncement', annId });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        syncAllData();
-      }
+    function deleteAnnouncement(annId) {
+      appData.announcements = appData.announcements.filter(a => String(a.AnnID) !== String(annId));
+      pushToQueue({ action: 'deleteAnnouncement', annId });
     }
 
     function renderAnnouncements() {
@@ -1632,7 +1642,7 @@
     }
 
     // ========================================================
-    // 6. QUẢN LÝ CHI HỘI & CẤP QUYỀN BAN CÁN SỰ
+    // 6. QUẢN LÝ CHI HỘI & CẤP QUYỀN HÀNG LOẠT
     // ========================================================
     async function addSingleStudent() {
       const mssv = document.getElementById('newStdMssv').value.trim();
@@ -1662,11 +1672,8 @@
         if (parts.length >= 2) {
           const p0 = parts[0].trim();
           const p1 = parts[1].trim();
-          if (/^\d+$/.test(p0)) {
-            students.push({ mssv: p0, fullName: p1 });
-          } else {
-            students.push({ fullName: p0, mssv: p1 });
-          }
+          if (/^\d+$/.test(p0)) students.push({ mssv: p0, fullName: p1 });
+          else students.push({ fullName: p0, mssv: p1 });
         }
       });
 
@@ -1680,7 +1687,7 @@
       }
     }
 
-    async function toggleMemberPermission(mssv, permKey, isChecked) {
+    function toggleMemberPermission(mssv, permKey, isChecked) {
       const u = appData.users.find(user => String(user.MSSV).trim() === String(mssv).trim());
       if (!u) return;
       let perms = [];
@@ -1688,21 +1695,14 @@
 
       if (isChecked && !perms.includes(permKey)) perms.push(permKey);
       if (!isChecked) perms = perms.filter(p => p !== permKey);
+      u.Permissions = JSON.stringify(perms);
 
-      const res = await callAPI({ action: 'updateUserPermissions', mssv, permissions: perms });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        syncAllData();
-      }
+      pushToQueue({ action: 'updateUserPermissions', mssv, permissions: perms });
     }
 
-    async function deleteStudent(mssv, fullName) {
-      if (!confirm(`Xóa hội viên "${fullName}" (${mssv}) khỏi Chi hội ĐHSVAN26A?`)) return;
-      const res = await callAPI({ action: 'deleteUser', mssv });
-      if (res && res.status === 'success') {
-        showToast(res.message);
-        syncAllData();
-      }
+    function deleteStudent(mssv, fullName) {
+      appData.users = appData.users.filter(u => String(u.MSSV).trim() !== String(mssv).trim());
+      pushToQueue({ action: 'deleteUser', mssv });
     }
 
     function renderStudentList() {
@@ -1756,7 +1756,7 @@
     }
 
     // ========================================================
-    // CÁ NHÂN & XÓA AVATAR VỀ MẶC ĐỊNH
+    // CÁ NHÂN
     // ========================================================
     async function previewAvatar(event) {
       const file = event.target.files[0];
@@ -1793,11 +1793,8 @@
         showToast(res.message);
         currentUser.phone = phone;
         currentUser.email = email;
-        if (clearAvatarFlag) {
-          currentUser.avatar = "";
-        } else if (newAvatarBase64) {
-          currentUser.avatar = newAvatarBase64;
-        }
+        if (clearAvatarFlag) currentUser.avatar = "";
+        else if (newAvatarBase64) currentUser.avatar = newAvatarBase64;
         clearAvatarFlag = false;
         newAvatarBase64 = "";
 
