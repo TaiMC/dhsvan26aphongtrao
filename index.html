@@ -339,10 +339,9 @@
   </div>
 
   <script>
-    // LINK WEB APP GOOGLE APPS SCRIPT CỦA BẠN ĐÃ ĐƯỢC GẮN SẴN:
     const API_URL = "https://script.google.com/macros/s/AKfycby2obBNi9v3H7U8MNFn4MHt-5mFgYm6woECH64rYJuD-EEZiJm7XjRTUDkDBUqD0HVq/exec";
-
     const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
+
     let currentUser = null;
     let appData = { users: [], events: [], criteria: [], scores: [], submissions: [], attendance: [] };
     let newAvatarBase64 = "";
@@ -384,6 +383,14 @@
       document.getElementById('loader').classList.toggle('hidden', !show);
     }
 
+    // Định dạng ngày sạch đẹp (cắt bỏ phần T00:00:00.000Z từ Google Sheet)
+    function formatDateClean(val) {
+      if (!val) return '';
+      const str = String(val);
+      if (str.includes('T')) return str.split('T')[0];
+      return str;
+    }
+
     async function callAPI(payload) {
       setLoading(true);
       try {
@@ -397,12 +404,12 @@
         try {
           return JSON.parse(text);
         } catch (e) {
-          showToast("Lỗi Apps Script: Hãy kiểm tra đã chọn quyền truy cập 'Bất kỳ ai (Anyone)' chưa!", true);
+          showToast("Lỗi Apps Script: Hãy kiểm tra quyền truy cập 'Bất kỳ ai (Anyone)'!", true);
           return { status: 'error' };
         }
       } catch (err) {
         setLoading(false);
-        showToast("Không thể kết nối Google Sheet! Kiểm tra lại mạng hoặc quyền triển khai.", true);
+        showToast("Không thể kết nối Google Sheet! Kiểm tra lại mạng.", true);
         return { status: 'error' };
       }
     }
@@ -487,8 +494,15 @@
 
     async function syncAllData(notify = false) {
       const res = await callAPI({ action: 'getData' });
-      if (res.status === 'success') {
-        appData = res.data;
+      if (res && res.status === 'success' && res.data) {
+        appData = {
+          users: res.data.users || [],
+          events: res.data.events || [],
+          criteria: res.data.criteria || [],
+          scores: res.data.scores || [],
+          submissions: res.data.submissions || [],
+          attendance: res.data.attendance || []
+        };
         renderEvents();
         renderRanking();
         renderProofs();
@@ -507,26 +521,32 @@
       proofSelect.innerHTML = '';
       adminQrSelect.innerHTML = '';
 
+      if (appData.events.length === 0) {
+        list.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-8">Chưa có phong trào nào được tạo.</p>`;
+        return;
+      }
+
       appData.events.slice().reverse().forEach(ev => {
+        const cleanDate = formatDateClean(ev.Date);
         list.innerHTML += `
           <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
             <div>
               <div class="flex justify-between items-start gap-2 mb-2">
-                <span class="px-2.5 py-1 text-xs font-bold bg-blue-50 dark:bg-blue-900/40 text-brand-600 dark:text-blue-300 rounded-lg">+${ev.Points} điểm</span>
-                <span class="text-xs text-slate-400"><i class="fa-regular fa-calendar mr-1"></i>${ev.Date}</span>
+                <span class="px-2.5 py-1 text-xs font-bold bg-blue-50 dark:bg-blue-900/40 text-brand-600 dark:text-blue-300 rounded-lg">+${ev.Points || 0} điểm</span>
+                <span class="text-xs text-slate-400"><i class="fa-regular fa-calendar mr-1"></i>${cleanDate}</span>
               </div>
               <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1">${ev.Title}</h4>
-              <p class="text-xs text-slate-500 dark:text-slate-400 mb-3"><i class="fa-solid fa-location-dot mr-1 text-brand-500"></i>${ev.Location}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-3"><i class="fa-solid fa-location-dot mr-1 text-brand-500"></i>${ev.Location || 'Chưa cập nhật'}</p>
               <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">${ev.Description || 'Không có mô tả thêm.'}</p>
             </div>
             <div class="pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center text-xs">
-              <span class="text-emerald-600 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>${ev.Status}</span>
-              <span class="font-mono text-slate-400">${ev.QRCodeToken}</span>
+              <span class="text-emerald-600 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>${ev.Status || 'Đang mở'}</span>
+              <span class="font-mono text-slate-400">${ev.QRCodeToken || ''}</span>
             </div>
           </div>
         `;
         proofSelect.innerHTML += `<option value="${ev.EventID}">${ev.Title}</option>`;
-        adminQrSelect.innerHTML += `<option value="${ev.QRCodeToken}" data-evid="${ev.EventID}">${ev.Title} (${ev.Date})</option>`;
+        adminQrSelect.innerHTML += `<option value="${ev.QRCodeToken}" data-evid="${ev.EventID}">${ev.Title} (${cleanDate})</option>`;
       });
 
       if (currentUser.role === 'admin' && appData.events.length > 0) renderEventQRCode();
@@ -561,11 +581,14 @@
       const tbody = document.getElementById('rankingTableBody');
       const critAdmin = document.getElementById('criteriaListAdmin');
 
-      critAdmin.innerHTML = appData.criteria.map(c => `
-        <button type="button" onclick="editCriteria('${c.CriteriaID}', '${c.Name}', ${c.MaxPoints})" class="px-3 py-1.5 text-xs bg-blue-50 dark:bg-slate-700 text-brand-700 dark:text-blue-300 rounded-lg font-semibold">
-          ${c.Name} (Max: ${c.MaxPoints}) <i class="fa-solid fa-pen ml-1"></i>
-        </button>
-      `).join('');
+      critAdmin.innerHTML = appData.criteria.map(c => {
+        const safeName = String(c.Name).replace(/'/g, "\\'");
+        return `
+          <button type="button" onclick="editCriteria('${c.CriteriaID}', '${safeName}', ${c.MaxPoints})" class="px-3 py-1.5 text-xs bg-blue-50 dark:bg-slate-700 text-brand-700 dark:text-blue-300 rounded-lg font-semibold">
+            ${c.Name} (Max: ${c.MaxPoints}) <i class="fa-solid fa-pen ml-1"></i>
+          </button>
+        `;
+      }).join('');
 
       let headHtml = `<tr><th class="p-4">Hạng</th><th class="p-4">Đoàn Viên</th>`;
       appData.criteria.forEach(c => {
@@ -668,6 +691,7 @@
       const select = document.getElementById('proofEventSelect');
       const fileInput = document.getElementById('proofImageInput');
       const note = document.getElementById('proofNote').value.trim();
+      if (!select.value) return showToast("Chưa có phong trào nào để nộp minh chứng!", true);
       if (!fileInput.files[0]) return showToast("Vui lòng chọn ảnh minh chứng!", true);
 
       const imageBase64 = await compressImage(fileInput.files[0]);
@@ -827,30 +851,4 @@
       const email = document.getElementById('profEmail').value.trim();
       const newPassword = document.getElementById('profNewPass').value.trim();
 
-      const res = await callAPI({
-        action: 'updateProfile',
-        mssv: currentUser.mssv,
-        phone,
-        email,
-        newPassword,
-        avatar: newAvatarBase64
-      });
-
-      if (res.status === 'success') {
-        showToast(res.message);
-        currentUser.phone = phone;
-        currentUser.email = email;
-        if (newAvatarBase64) currentUser.avatar = newAvatarBase64;
-
-        const session = JSON.parse(localStorage.getItem('chidoan_session'));
-        session.user = currentUser;
-        localStorage.setItem('chidoan_session', JSON.stringify(session));
-
-        document.getElementById('profNewPass').value = '';
-        updateUserUI();
-        syncAllData();
-      }
-    }
-  </script>
-</body>
-</html>
+      const res = await
