@@ -851,4 +851,30 @@
       const email = document.getElementById('profEmail').value.trim();
       const newPassword = document.getElementById('profNewPass').value.trim();
 
-      const res = await
+      const res = await callAPI({
+        action: 'updateProfile',
+        mssv: currentUser.mssv,
+        phone,
+        email,
+        newPassword,
+        avatar: newAvatarBase64
+      });
+
+      if (res.status === 'success') {
+        showToast(res.message);
+        currentUser.phone = phone;
+        currentUser.email = email;
+        if (newAvatarBase64) currentUser.avatar = newAvatarBase64;
+
+        const session = JSON.parse(localStorage.getItem('chidoan_session'));
+        session.user = currentUser;
+        localStorage.setItem('chidoan_session', JSON.stringify(session));
+
+        document.getElementById('profNewPass').value = '';
+        updateUserUI();
+        syncAllData();
+      }
+    }
+  </script>
+</body>
+</html>
